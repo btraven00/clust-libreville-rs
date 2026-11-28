@@ -13,6 +13,7 @@ mod compare;
 #[cfg(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal"))]
 pub mod gpu;
 mod graph;
+mod mapeq;
 mod moving;
 mod refine;
 mod rng;
@@ -21,6 +22,7 @@ pub use champ::{champ, champ_grid, Agreement, Domain, Scored};
 pub use assess::{block_stats, dcsbm_loglik, description_length, label_surprise, ln_gamma, neosbm, poisson_log_tail, significance, BlockStats, NeoSbm};
 pub use compare::{ami, ecs, nvi, Metric};
 pub use graph::Graph;
+pub use mapeq::{codelength, select_codelength, Eval, Selected};
 use backend::{Backend, Cpu};
 use graph::{Csr, Repr, Weight};
 

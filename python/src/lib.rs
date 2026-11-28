@@ -134,11 +134,47 @@ fn neosbm_csr<'py>(py: Python<'py>, indptr: PyReadonlyArray1<'py, i64>, indices:
         r.labels.into_iter().map(|x| x as i32).collect::<Vec<i32>>().into_pyarray(py)))
 }
 
+/// Two-level map equation codelength (bits) of `labels` (codes 0..k-1) on the graph.
+#[pyfunction]
+fn codelength_csr<'py>(indptr: PyReadonlyArray1<'py, i64>, indices: PyReadonlyArray1<'py, i32>, data: PyReadonlyArray1<'py, f64>,
+                       labels: PyReadonlyArray1<'py, i64>, check_symmetry: bool) -> PyResult<f64> {
+    let g = graph(indptr.as_slice()?, indices.as_slice()?, data.as_slice()?, check_symmetry)?;
+    let l: Vec<u32> = labels.as_slice()?.iter().map(|&x| x as u32).collect();
+    if l.len() != g.n() {
+        return Err(PyValueError::new_err(format!("{} labels for {} vertices", l.len(), g.n())));
+    }
+    Ok(clust_libreville_rs::codelength(&g, &l))
+}
+
+/// Leiden over a log grid of resolutions then golden-section search in log γ for the shortest map equation
+/// codelength. Returns every run's resolution, codelength and labels (flat, one row of n per run), in
+/// increasing resolution, and the index of the shortest.
+#[pyfunction]
+#[pyo3(signature = (indptr, indices, data, gamma_min, gamma_max, n_grid, n_refine, rtol, seed, n_iterations, theta, min_gain, threads, check_symmetry))]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn mapeq_csr<'py>(py: Python<'py>, indptr: PyReadonlyArray1<'py, i64>, indices: PyReadonlyArray1<'py, i32>,
+                  data: PyReadonlyArray1<'py, f64>, gamma_min: f64, gamma_max: f64, n_grid: usize, n_refine: usize, rtol: f64,
+                  seed: u64, n_iterations: i64, theta: f64, min_gain: f64, threads: Option<usize>, check_symmetry: bool)
+                  -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<i32>>, usize)> {
+    let (ip, ix, d) = (indptr.as_slice()?, indices.as_slice()?, data.as_slice()?);
+    let o = clust_libreville_rs::Options { seed, n_iterations, theta, min_gain, threads, ..Default::default() };
+    let r = py.detach(|| clust_libreville_rs::with_threads(threads, || {
+        graph(ip, ix, d, check_symmetry)
+            .map(|g| clust_libreville_rs::select_codelength(&g, &o, gamma_min, gamma_max, n_grid, n_refine, rtol))
+    }))?;
+    let res = r.evals.iter().map(|e| e.resolution).collect::<Vec<_>>().into_pyarray(py);
+    let len = r.evals.iter().map(|e| e.codelength).collect::<Vec<_>>().into_pyarray(py);
+    let labels = r.evals.iter().flat_map(|e| e.labels.iter().map(|&l| l as i32)).collect::<Vec<_>>().into_pyarray(py);
+    Ok((res, len, labels, r.best))
+}
+
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(leiden_csr, m)?)?;
     m.add_function(wrap_pyfunction!(modularity_csr, m)?)?;
     m.add_function(wrap_pyfunction!(champ_csr, m)?)?;
+    m.add_function(wrap_pyfunction!(codelength_csr, m)?)?;
+    m.add_function(wrap_pyfunction!(mapeq_csr, m)?)?;
     m.add_function(wrap_pyfunction!(ecs_labels, m)?)?;
     m.add_function(wrap_pyfunction!(assess_csr, m)?)?;
     m.add_function(wrap_pyfunction!(neosbm_csr, m)?)?;

@@ -13,9 +13,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from . import tl
-from ._core import __version__, assess_csr, champ_csr, ecs_labels, leiden_csr, modularity_csr, neosbm_csr
+from ._core import (__version__, assess_csr, champ_csr, codelength_csr, ecs_labels, leiden_csr, mapeq_csr, modularity_csr,
+                    neosbm_csr)
 
-__all__ = ["Champ", "assess", "champ", "ecs", "leiden", "leiden_edges", "modularity", "neosbm", "tl", "__version__"]
+__all__ = ["Champ", "MapEq", "assess", "champ", "codelength", "ecs", "leiden", "leiden_edges", "mapeq", "modularity", "neosbm", "tl", "__version__"]
 
 
 def _csr(graph):
@@ -198,6 +199,49 @@ def champ(graph, resolutions, seeds=0, *, gamma_range: tuple[float, float] | Non
     return Champ(labels=labels, gamma_lo=gamma_lo, gamma_hi=gamma_hi, resolution=res[i_res], seed=seeds[i_seed],
                  n_communities=labels.max(axis=1, initial=-1).astype(np.int64) + 1, metric=metric, to_prev=to_prev,
                  to_neighbours=to_neighbours, to_seeds=to_seeds)
+
+
+def codelength(graph, labels, *, check_symmetry: bool = True) -> float:
+    """Two-level map equation codelength (Rosvall & Bergstrom 2008) of ``labels`` (any values, one per vertex),
+    bits per step of a random walk on the graph; shorter compresses the walk better. One label scores the
+    node-visit entropy. Score labels from your own (e.g. parallel) Leiden runs with this."""
+    return codelength_csr(*_csr(graph), _codes(labels)[0], bool(check_symmetry))
+
+
+@dataclass
+class MapEq:
+    """Every run of :func:`mapeq` in increasing ``resolution``; ``labels[best]`` has the shortest codelength."""
+
+    resolution: np.ndarray
+    codelength: np.ndarray  # bits
+    n_communities: np.ndarray
+    labels: np.ndarray  # (n_runs, n_vertices) int32
+    best: int
+
+
+def mapeq(graph, *, gamma_range: tuple[float, float] = (0.05, 50.0), n_grid: int = 10, n_refine: int = 4,
+          rtol: float = 0.1, seed: int = 0, n_iterations: int = -1, theta: float = 0.01, min_gain: float = 1e-4,
+          threads: int | None = None, check_symmetry: bool = True) -> MapEq:
+    """Experimental: the API may change. Pick the resolution whose :func:`leiden` partition has the shortest map
+    equation :func:`codelength`: ``n_grid`` resolutions log-spaced over ``gamma_range``, then golden-section
+    search in log resolution between the grid neighbours of the best, at most ``n_refine`` more runs, until
+    the bracket is within ``rtol`` (relative). One seed. On kNN graphs the minimum is usually well above
+    resolution 1 (finer partitions). If ``best`` is the first or last run, widen ``gamma_range``.
+    Deterministic at any number of ``threads``. Other arguments as :func:`leiden`."""
+    if threads is not None and threads < 1:
+        raise ValueError("threads must be >= 1 or None")
+    lo, hi = map(float, gamma_range)
+    if not 0 < lo <= hi < np.inf:
+        raise ValueError("gamma_range must satisfy 0 < low <= high < inf")
+    if n_grid < 2 or n_refine < 0:
+        raise ValueError("need n_grid >= 2 and n_refine >= 0")
+    csr = _csr(graph)
+    res, length, labels, best = mapeq_csr(*csr, lo, hi, int(n_grid), int(n_refine), float(rtol), int(seed),
+                                          int(n_iterations), float(theta), float(min_gain), threads,
+                                          bool(check_symmetry))
+    labels = labels.reshape(len(res), len(csr[0]) - 1)
+    return MapEq(resolution=res, codelength=length, n_communities=labels.max(axis=1, initial=-1).astype(np.int64) + 1,
+                 labels=labels, best=int(best))
 
 
 def _codes(labels):
