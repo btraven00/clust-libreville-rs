@@ -342,9 +342,9 @@ impl<'a, W: Weight> Mover<'a, W> {
             let meta = self.meta[v] as usize;
             let free_now = if r != meta { 1.0 } else { 0.0 };
             let (mut best, mut best_gain) = (r, 0.0);
-            for s in 0..self.k {
+            for (s, &delta) in self.delta[..self.k].iter().enumerate() {
                 let free_after = if s != meta { 1.0 } else { 0.0 };
-                let gain = self.delta[s] - cost * (free_after - free_now);
+                let gain = delta - cost * (free_after - free_now);
                 if gain > best_gain + 1e-9 {
                     best = s;
                     best_gain = gain;
