@@ -370,16 +370,21 @@ pub(crate) fn best_move<W: Weight>(g: &Csr<W>, v: u32, comm: &[u32], tot: &[f64]
              wt: &mut [f64], touched: &mut Vec<u32>) -> Option<Move> {
     let (t, w) = g.row(v as usize);
     let own = comm[v as usize];
+    // Branch-free "first edge into c?": always write c at the end of `touched`, keep it only if
+    // wt[c] was zero (that branch mispredicts while communities form).
+    touched.resize(t.len(), 0);
+    let mut k = 0;
     for (&u, &w) in t.iter().zip(w) {
         if u == v {
             continue;
         }
         let c = comm[u as usize];
-        if wt[c as usize] == 0.0 {
-            touched.push(c); // a zero-weight edge can push c twice: harmless, re-evaluated and cleared
-        }
-        wt[c as usize] += Into::<f64>::into(w);
+        let x = wt[c as usize];
+        touched[k] = c; // a zero-weight edge can keep c twice: harmless, re-evaluated and cleared
+        k += (x == 0.0) as usize;
+        wt[c as usize] = x + Into::<f64>::into(w);
     }
+    touched.truncate(k);
     let k = g.strength[v as usize];
     let w_from = wt[own as usize];
     let mut best = (own, w_from - scale * k * (tot[own as usize] - k));
