@@ -53,6 +53,10 @@ c = cl.champ(graph, np.logspace(-1, 1, 20), seeds=np.arange(5))  # metric="nvi" 
 cl.ecs(c.labels[0], c.labels[1])  # per-cell element-centric similarity: which cells move between two partitions
 c.labels[c.best]  # the widest resolution range; c.to_seeds near 0 = stable across seeds
 cl.tl.champ(adata)  # scanpy-style: adata.obs["champ"], adata.uns["champ"]["domains"]
+
+# experimental: the resolution whose partition has the shortest map equation codelength (Rosvall & Bergstrom 2008)
+m = cl.mapeq(graph)  # log grid + golden-section search in log resolution; m.labels[m.best]
+cl.codelength(graph, labels)  # bits; score your own runs. Tends to pick many more clusters than annotated cell types
 ```
 
 Options: `resolution`, `seed`, `n_iterations` (-1: until an iteration changes nothing or gains less than `min_gain`),
