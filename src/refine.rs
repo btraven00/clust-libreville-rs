@@ -96,16 +96,20 @@ fn refine_one<W: Weight>(g: &Csr<W>, comm: &[u32], s: &[u32], pos: &[u32], scale
         size[own] = 0;
         ext[own] = 0.0;
         let (t, w) = g.row(vi);
+        // branch-free "first edge into c?", as in moving::best_move
+        touched.resize(t.len(), 0);
+        let mut n_touched = 0;
         for (&u, &w) in t.iter().zip(w) {
             if u != v && comm[u as usize] == c_s && Into::<f64>::into(w) > 0.0 {
                 // (a zero-weight edge adds nothing, and would list its cluster twice in `touched`)
                 let c = refined[pos[u as usize] as usize];
-                if wt[c as usize] == 0.0 {
-                    touched.push(c);
-                }
-                wt[c as usize] += Into::<f64>::into(w);
+                let x = wt[c as usize];
+                touched[n_touched] = c;
+                n_touched += (x == 0.0) as usize;
+                wt[c as usize] = x + Into::<f64>::into(w);
             }
         }
+        touched.truncate(n_touched);
         cand.clear();
         cand.push((own as u32, 0.0)); // staying alone: gain 0
         for &c in &touched {
