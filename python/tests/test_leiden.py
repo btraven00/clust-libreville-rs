@@ -287,3 +287,22 @@ def test_leiden_runs_in_a_forked_child():
     with multiprocessing.get_context("fork").Pool(1) as p:
         child = p.apply_async(_leiden_in_child, (g,)).get(timeout=30)  # TimeoutError: the child hung
     assert np.array_equal(child, parent)
+
+
+def test_mapeq_codelength_and_selector():
+    rng = np.random.default_rng(0)
+    # 4 dense blocks, sparse between
+    b = np.repeat(np.arange(4), 25)
+    p = np.where(b[:, None] == b[None, :], 0.5, 0.01)
+    a = np.triu(rng.random((100, 100)) < p, 1)
+    a = (a | a.T).astype(float)
+    g = sp.csr_matrix(a)
+    deg = a.sum(1)
+    pv = deg / deg.sum()
+    assert np.isclose(cl.codelength(g, np.zeros(100)), -(pv * np.log2(pv)).sum())
+    assert cl.codelength(g, b) < cl.codelength(g, np.zeros(100))
+    m = cl.mapeq(g, gamma_range=(0.1, 10), threads=1)
+    assert m.codelength[m.best] == m.codelength.min() <= cl.codelength(g, b) + 1e-12
+    assert np.all(np.diff(m.resolution) >= 0)
+    assert np.isclose(cl.codelength(g, m.labels[m.best]), m.codelength[m.best])
+    assert np.array_equal(cl.mapeq(g, gamma_range=(0.1, 10), threads=4).labels, m.labels)
