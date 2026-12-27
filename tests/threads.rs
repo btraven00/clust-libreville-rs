@@ -35,14 +35,17 @@ fn random_graphs() {
 #[test]
 fn parallel_colouring_at_every_thread_count() {
     // n >= JP_MIN_N (100k), the size real data runs at: more than one thread colours by
-    // Jones–Plassmann, one thread sequentially, and both must give the same labels and levels
-    let g = sparse_planted(1, 120_000, 40, 12, 0.8, 0, 0);
-    for apply in [Apply::Sequential, Apply::OrderFree] {
+    // Jones–Plassmann, one thread sequentially, and both must give the same labels and levels.
+    // The labels are also locked (produced on x86_64 Linux), so CI checks the parallel colouring
+    // path across machines; p_in 0.3 so that the result is not simply the planted blocks.
+    let g = sparse_planted(1, 120_000, 40, 12, 0.3, 0, 0);
+    for (apply, want) in [(Apply::Sequential, 0x7187efa11805edacu64), (Apply::OrderFree, 0x638f25887d18e057)] {
         let o = Options { seed: 3, n_iterations: 1, apply, ..Default::default() };
         let base = leiden_traced(&g, &Options { threads: Some(1), ..o.clone() });
         for t in [2, 8] {
             assert_eq!(leiden_traced(&g, &Options { threads: Some(t), ..o.clone() }), base, "{apply:?} at {t} threads");
         }
+        assert_eq!(fnv(&base.0), want, "{apply:?}: not the locked labels");
     }
 }
 

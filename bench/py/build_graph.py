@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import numpy as np
 
+import os
+PHD = Path(os.environ["PHD"])  # the directory holding the brrr-gve, sc-brrr and clust-libreville-rs checkouts
 sys.path.insert(0, str(PHD / "brrr-gve"))
 import anndata as ad
 import faiss
 import method
-import os
-PHD = Path(os.environ["PHD"])  # the directory holding the brrr-gve, sc-brrr and clust-libreville-rs checkouts
 
 GRAPHS = Path(__file__).resolve().parents[1] / "graphs"
 size = sys.argv[1]

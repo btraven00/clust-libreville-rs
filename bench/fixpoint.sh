@@ -13,10 +13,10 @@ run() { # graph variant seeds... -- flags
 }
 for g in hao2021_10k hao2021_100k hao2021_154k; do
   S=$(seq 100 119)
-  run $g strict $S --
+  run $g strict $S -- --min-gain 0
   run $g gain1e-5 $S -- --min-gain 1e-5
 done
-for v in "strict --" "gain1e-5 -- --min-gain 1e-5"; do
+for v in "strict -- --min-gain 0" "gain1e-5 -- --min-gain 1e-5"; do
   set -- $v; name=$1; shift; run syn_1M $name 100 101 102 "$@"
 done
 echo DONE >> "$log"
