@@ -10,8 +10,6 @@ mod assess;
 mod backend;
 mod champ;
 mod compare;
-#[cfg(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal"))]
-pub mod gpu;
 mod graph;
 mod mapeq;
 mod moving;
@@ -34,8 +32,8 @@ pub enum Apply {
     #[default]
     Sequential,
     /// Rule C: each accepted against the totals frozen at the group's start, made pessimistic by
-    /// all earlier proposals (prefix sums per community). Order-free, so a GPU reproduces it in
-    /// parallel bit for bit: the GPU backend uses it, and on the CPU it gives the GPU's labels.
+    /// all earlier proposals (prefix sums per community). Order-free, so a GPU can reproduce it in
+    /// parallel bit for bit (the proof of concept on the `poc/gpu` branch does).
     /// Non-inferior to `Sequential` (docs/design.md, Validation); ~5% slower on the CPU.
     OrderFree,
 }
@@ -163,33 +161,6 @@ pub fn leiden_traced(g: &Graph, o: &Options) -> (Vec<u32>, Vec<u64>) {
     let mut h = Vec::new();
     let l = run(g, o, Some(&mut h)).0;
     (l, h)
-}
-
-/// `leiden` with level-0 local moving on the GPU (cubecl; the build's runtime), always with
-/// `Apply::OrderFree`: on CUDA (f64) the labels equal `leiden` with `apply: Apply::OrderFree`.
-#[cfg(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal"))]
-pub fn leiden_gpu(g: &Graph, o: &Options) -> Vec<u32> {
-    run_gpu(g, o, gpu::Gpu::new(), None).0
-}
-
-/// `leiden_gpu` with every level's graph hash (as `leiden_traced`), running on the device the
-/// levels with at least `min_n` (level 0) or `coarse_min_n` (coarse levels) vertices; the rest run
-/// on the host. For the GPU tests (tests/gpu.rs), which force every path.
-#[cfg(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal"))]
-#[doc(hidden)]
-pub fn leiden_gpu_traced(g: &Graph, o: &Options, min_n: usize, coarse_min_n: usize) -> (Vec<u32>, Vec<u64>) {
-    let mut h = Vec::new();
-    let l = run_gpu(g, o, gpu::Gpu::with_thresholds(min_n, coarse_min_n), Some(&mut h)).0;
-    (l, h)
-}
-
-#[cfg(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal"))]
-fn run_gpu(g: &Graph, o: &Options, gpu: gpu::Gpu, hashes: Option<&mut Vec<u64>>) -> (Vec<u32>, usize, Stop) {
-    let o = &Options { apply: Apply::OrderFree, ..o.clone() }; // the rule the device runs
-    with_pool(o, || match &g.0 {
-        Repr::F32(c) => scaled(c, o, |c, o| iterate(&gpu, c, o, hashes)),
-        Repr::F64(c) => scaled(c, o, |c, o| iterate(&gpu, c, o, hashes)),
-    })
 }
 
 /// Run `f` on `threads` worker threads (None: as `Options::threads`): the same cached pool `leiden`
