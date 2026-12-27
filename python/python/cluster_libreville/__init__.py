@@ -219,7 +219,7 @@ class MapEq:
     best: int
 
 
-def mapeq(graph, *, gamma_range: tuple[float, float] = (0.05, 50.0), n_grid: int = 10, n_refine: int = 4,
+def mapeq(graph, *, gamma_range: tuple[float, float] = (0.05, 50.0), n_grid: int = 10, n_refine: int = 8,
           rtol: float = 0.1, seed: int = 0, n_iterations: int = -1, theta: float = 0.01, min_gain: float = 1e-4,
           threads: int | None = None, check_symmetry: bool = True) -> MapEq:
     """Experimental: the API may change. Pick the resolution whose :func:`leiden` partition has the shortest map
