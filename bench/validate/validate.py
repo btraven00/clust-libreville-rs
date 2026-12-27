@@ -7,8 +7,8 @@
 Reproduces docs/design.md's Validation section from the graphs alone:
 `cargo build --release --example run && uv run bench/validate/validate.py`.
 
-- quality: mean modularity of each clust-libreville-rs arm (default = strict convergence, min_gain 1e-5,
-  OrderFree) and of two converged references: leidenalg (n_iterations=-1, its own fixed point) and
+- quality: mean modularity of each clust-libreville-rs arm (strict convergence, the default min_gain 1e-4,
+  min_gain 1e-5, OrderFree at strict convergence) and of two converged references: leidenalg (n_iterations=-1, its own fixed point) and
   igraph iterated one iteration at a time from the previous membership until it no longer changes
   (python-igraph's own n_iterations=-1 stopped after one iteration before C core 0.10.17);
 - non-inferiority of each arm against each reference (ARI; procedure below);
@@ -51,7 +51,9 @@ RUN = ROOT / "target" / "release" / "examples" / "run"
 OUT = ROOT / "bench" / "out" / "validate"
 DELTA = 0.024
 ARM_SEEDS, REF_SEEDS = range(0, 1000), range(1000, 2000)  # disjoint; the first --seeds of each
-ARMS = {"strict": [], "min_gain": ["--min-gain", "1e-5"], "orderfree": ["--apply", "orderfree"]}
+# the library's default is min_gain 1e-4, so strict convergence has to be asked for
+STRICT = ["--min-gain", "0"]
+ARMS = {"strict": STRICT, "default": [], "min_gain": ["--min-gain", "1e-5"], "orderfree": STRICT + ["--apply", "orderfree"]}
 REFS = ("leidenalg", "igraph_fix")
 DATASET = "btraven/clust-libreville-graphs"
 SHA256 = {
