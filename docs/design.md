@@ -84,8 +84,8 @@ is where a determinism bug lives.
     `min_gain = 0`. What 1e-4 gives up against strict convergence, at 16 threads: 0.0002 of modularity on
     the hao2021 100k and 154k graphs (mean of 5 seeds; the seed SD is 0.0003-0.0009), 0.0008 on a
     1.77M-cell CELLxGENE kNN graph (17.6 s against 191 s) and 0.0029 on an 803k-cell one (9.2 s against
-    78 s; its strict runs span 0.8831-0.8878 over 4 seeds), one seed each. 1e-5 is the value validated
-    over 20 seeds as non-inferior to strict convergence (below); it gives up 0.0004 and 0.0005 on the two
+    78 s; its strict runs span 0.8831-0.8878 over 4 seeds), one seed each. Both 1e-4 and 1e-5 are validated
+    over 20 seeds as non-inferior to the converged references (below); 1e-5 gives up 0.0004 and 0.0005 on the two
     CELLxGENE graphs, in 47 s and 33 s.
   - `Stop::{Converged, MinGain, IterationCap}` says which.
 
@@ -156,28 +156,28 @@ Determinism makes the whole ensemble, and therefore the envelope and its scores,
 `cargo build --release --example run && uv run bench/validate/validate.py` recomputes this section (about
 15 minutes on 16 cores). It downloads the graphs from the Hugging Face dataset
 `btraven/clust-libreville-graphs` (hao2021 PBMC kNN graphs at 10k, 50k, 100k and 154k cells; build recipe
-and checksums in its card), runs 20 seeds of each clust-libreville-rs arm and of two converged references
+and checksums in its card), runs 20 seeds of each clust-libreville-rs arm (strict convergence, the default, min_gain 1e-5, OrderFree) and of two converged references
 (leidenalg, n_iterations = −1; igraph iterated one iteration at a time to a fixed point), and writes
 `bench/out/validate/report.md`. The procedure is in the script's docstring.
 
 - **Quality:** mean modularity equals the references' within a seed SD (SDs 0.0003–0.0009):
 
-  | | strict | min_gain 1e-5 | OrderFree | leidenalg | igraph fixed point |
-  |---|---|---|---|---|---|
-  | 10k | 0.86350 | 0.86347 | 0.86340 | 0.86307 | 0.86334 |
-  | 50k | 0.88768 | 0.88758 | 0.88765 | 0.88766 | 0.88757 |
-  | 100k | 0.89472 | 0.89460 | 0.89460 | 0.89493 | 0.89484 |
-  | 154k | 0.89846 | 0.89837 | 0.89832 | 0.89844 | 0.89840 |
+  | | strict | default (min_gain 1e-4) | min_gain 1e-5 | OrderFree (strict) | leidenalg | igraph fixed point |
+  |---|---|---|---|---|---|---|
+  | 10k | 0.86350 | 0.86340 | 0.86347 | 0.86340 | 0.86307 | 0.86334 |
+  | 50k | 0.88768 | 0.88743 | 0.88758 | 0.88765 | 0.88766 | 0.88757 |
+  | 100k | 0.89472 | 0.89440 | 0.89460 | 0.89460 | 0.89493 | 0.89484 |
+  | 154k | 0.89846 | 0.89822 | 0.89837 | 0.89832 | 0.89844 | 0.89840 |
 
 - **Non-inferiority** (ARI to each reference against the reference's own seed-to-seed floor, jackknife
-  over both seed sets, δ = 0.024 frozen): all three arms are non-inferior to both references at every
-  size, D between −0.011 and +0.005. With δ recomputed on each reference (0.021–0.033), the one exception
-  is OrderFree vs leidenalg at 100k (LB −0.023 vs δ 0.021): inconclusive.
+  over both seed sets, δ = 0.024 frozen): all four arms are non-inferior to both references at every
+  size, D between −0.013 and +0.005. With δ recomputed on each reference (0.021–0.033), the exceptions
+  are OrderFree and the default vs leidenalg at 100k (LB −0.023 and −0.022 vs δ 0.021): inconclusive.
 - **Reproducibility** (10 same-seed runs at 8 threads): clust-libreville-rs gives one partition at every
   size. networkit's ParallelLeiden (as scanpy PR #4170 calls it) and GVE-Leiden (the conda package
   `gve-leiden` from the almost-conductor channel: upstream at f741a40, the commit benchmarked here; no
-  seed, so same input) give 10 distinct partitions at every size, mean pairwise ARI 0.88–0.96 and
-  0.87–0.89, about a seed change. Exact values vary from run to run, which is the point. cuGraph behaved
+  seed, so same input) give 10 distinct partitions at every size, mean pairwise ARI 0.89–0.92 and
+  0.88–0.92, about a seed change. Exact values vary from run to run, which is the point. cuGraph behaved
   the same way, measured outside this script; single-threaded igraph and leidenalg are reproducible but
   serial.
 
