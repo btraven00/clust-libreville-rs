@@ -12,15 +12,6 @@ include = ["/src/**/*.rs", "/Cargo.toml", "/LICENSE", "/README.md"]
 
 [dependencies]
 rayon = "1"
-cubecl = { version = "0.11", optional = true }
-
-[features]
-# GPU backends (cubecl); none by default. One runtime per build.
-gpu-cuda = ["dep:cubecl", "cubecl/cuda"]
-gpu-wgpu = ["dep:cubecl", "cubecl/wgpu"]
-gpu-metal = ["dep:cubecl", "cubecl/metal-native", "gpu-f32"]
-# kernels in f32 (devices without f64); implied by gpu-metal, also usable with gpu-cuda for testing
-gpu-f32 = []
 
 [dev-dependencies]
 npyz = { version = "0.8", features = ["npz"] }
@@ -35,8 +26,3 @@ harness = false
 
 [profile.release]
 debug = 1
-
-# cubecl without FMA contraction (vendor/README.md). Applies to this repository's own builds
-# only; crates depending on this one get upstream cubecl.
-[patch.crates-io]
-cubecl-llvm = { path = "vendor/cubecl-llvm" }

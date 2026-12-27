@@ -12,24 +12,15 @@
 use rayon::prelude::*;
 
 pub(crate) trait Weight: Copy + Send + Sync + Into<f64> + 'static {
-    /// The weights as f32, when that is their storage type (for GPU upload).
-    #[cfg_attr(not(any(feature = "gpu-cuda", feature = "gpu-wgpu", feature = "gpu-metal")), allow(dead_code))]
-    fn as_f32(w: &[Self]) -> Option<&[f32]>;
     /// `self * s`, exact for a power of two `s` (in range).
     fn times(self, s: f64) -> Self;
 }
 impl Weight for f32 {
-    fn as_f32(w: &[f32]) -> Option<&[f32]> {
-        Some(w)
-    }
     fn times(self, s: f64) -> Self {
         (self as f64 * s) as f32
     }
 }
 impl Weight for f64 {
-    fn as_f32(_: &[f64]) -> Option<&[f32]> {
-        None
-    }
     fn times(self, s: f64) -> Self {
         self * s
     }

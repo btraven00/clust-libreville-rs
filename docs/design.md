@@ -18,13 +18,9 @@ the CPU, across machines by design (checked on x86_64 and aarch64).**
   colouring never runs) were produced on x86_64 and are reproduced on aarch64 (Apple M1, `cargo test`),
   and CI compares every wheel (Linux and macOS, x86_64 and aarch64) against them
   (`python/tests/test_fixtures.py`). The hao2021 locks have been run on x86_64 only.
-- GPU (experimental): with `Apply::OrderFree` the CUDA backend gives the CPU's labels bit for bit
-  (`tests/gpu.rs`, one RTX 2000 Ada). It relies on f64 kernels rounding as the CPU does: cubecl fuses
-  `a * b + c` into FMAs by default, so this repository builds a patched cubecl-llvm without them
-  (`vendor/README.md`; no `fma` left in the PTX, no measurable cost). Metal/WGSL have no
-  f64 and run the kernels in f32 (`gpu-f32`): repeatable on a device, equality with the CPU not guaranteed
-  (on hao2021 100k, one iteration, f32 kernels gave the CPU's labels on CUDA and on Metal (M1); run to
-  convergence on Metal they differed, Q 0.894627 vs 0.894672).
+- GPU: a proof of concept on the [`poc/gpu`](https://github.com/btraven00/clust-libreville-rs/tree/poc/gpu) branch (cubecl), not in the main tree. With
+  `Apply::OrderFree` its CUDA backend gave the CPU's labels bit for bit; no speedup over the CPU
+  (converged 1M: 21 s vs 24 s; 100k: slower). Details in that branch's copy of this document.
 
 Determinism is not seed independence: different seeds give different partitions, as in every Leiden.
 
@@ -68,10 +64,6 @@ is where a determinism bug lives.
   kernel's output is a pure function of its inputs, never of thread count or scheduling. The level loop,
   fixed point and canonical labels (`src/lib.rs`) are shared by all backends.
   - `Cpu`: rayon.
-  - `gpu` (experimental; cubecl, features `gpu-cuda`, `gpu-wgpu`, `gpu-metal`): local moving,
-    refinement and aggregation on the device for level 0 from 50k vertices and coarse levels from 500k;
-    smaller levels on the CPU. The host reads one move counter per round; CUDA rounds are captured and
-    replayed as a graph. No speedup over the CPU yet (converged 1M: 21 s vs 24 s; 100k: slower).
 - **Threads** (`with_threads`, `Options.threads`): each calling thread keeps a cache of rayon pools by size,
   so repeated calls spawn no threads and an ensemble of single-threaded runs on N OS threads uses exactly N
   cores. The cache records the process id and is rebuilt in a forked child (R `mclapply`, Python
@@ -112,20 +104,8 @@ is where a determinism bug lives.
 
 Graph builders and the .npz loader shared by tests, examples and the bench live in `tests/common/mod.rs`.
 
-**GPU** (needs a device; not in CI): `tests/gpu.rs` is the one harness for every runtime,
-`cargo test --release --features gpu-cuda --test gpu` (or `gpu-metal`, `gpu-wgpu`). It runs the device
-against the CPU reference (`leiden` with `Apply::OrderFree`) on synthetic graphs that force each path:
-level 0 on the device, every level on the device, hub rows, a row too long for the hub kernels, f64
-weights. With f64 kernels (CUDA) labels and level hashes must match bit for bit, so a failure names the
-first level that differs; with `gpu-f32` (Metal) two runs must agree and the partition must be close to
-the CPU's (modularity within 1e-3, NVI below 0.1, both printed). `-- --ignored --nocapture` adds the
-bench graphs (`bench/graphs`, or `CLUST_LIBREVILLE_GRAPHS`) with best-of-3 times of the CPU default, the CPU
-reference and the GPU. `bench/metal.sh [-g 10k,100k,154k,1M]` mirrors the working tree (and the chosen
-graphs) to the Mac over rsync and runs that harness there with `gpu-metal`.
-
 Knobs read from the environment: `CLUST_LIBREVILLE_TRACE` (per-iteration, per-level and per-phase diagnostics,
-read once per process), `CLUST_LIBREVILLE_DECIDE=thread` (the thread-per-vertex decide kernel instead of the
-plane kernel, for A/B), `CLUST_LIBREVILLE_NO_GRAPH` (no CUDA graph capture), `CLUST_LIBREVILLE_GRAPHS` (the bench
+read once per process), `CLUST_LIBREVILLE_GRAPHS` (the bench
 graphs' directory), `RAYON_NUM_THREADS` (the default thread count).
 
 ## Ensembles: CHAMP and agreement (experimental)

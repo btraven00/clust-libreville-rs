@@ -27,8 +27,8 @@ The same seed gives the same labels at any thread count. On a CPU, the trick is 
 the code for choosing labels avoids everything that varies between machines and gives
 the same labels on x86_64 Linux and Apple M1.
 
-GPU results are also repeatable on one device but may differ from the CPU's
-(and the performance gain is not great, so little more than an exercise for now).
+A GPU backend (cubecl: CUDA, Metal, wgpu) lives on the [`poc/gpu`](https://github.com/btraven00/clust-libreville-rs/tree/poc/gpu) branch as a proof of
+concept: it reproduces the CPU's labels on CUDA but is not faster, so it is not in the main tree.
 
 ## Should I use this?
 
@@ -36,7 +36,7 @@ This is still a pre-release, so who knows.
 
 There are bindings for R (package `clusterLibreville`) 
 and Python (`python/`, `pip install sc-cluster-libreville`, import
-`cluster_libreville`). Details and testing (CPU, GPU): [docs/design.md](docs/design.md).
+`cluster_libreville`). Details and testing: [docs/design.md](docs/design.md).
 
 ```r
 # binaries for Windows and macOS; elsewhere builds from source (needs cargo)
